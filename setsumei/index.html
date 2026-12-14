@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>casa POS はじめての説明書</title>
+<link rel="icon" type="image/png" href="../assets/apple-touch-icon.png">
+<style>
+html,body{height:100%;margin:0}
+body{display:flex;align-items:center;justify-content:center;background:#f4f7fb;color:#14233b;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+form{width:min(340px,88vw);background:#fff;border:1px solid #d5deea;border-radius:10px;padding:24px;box-sizing:border-box}
+h1{font-size:20px;margin:0 0 16px;font-weight:700}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+input{width:100%;box-sizing:border-box;font-size:24px;padding:10px 12px;border:1px solid #b8c4d6;border-radius:8px;letter-spacing:.2em}
+input:focus{outline:3px solid #9cc2ff;border-color:#1f6feb}
+button{width:100%;margin-top:14px;font-size:18px;font-weight:700;padding:13px;border:0;border-radius:8px;background:#1f6feb;color:#fff}
+button:disabled{background:#9aa8bc}
+#m{min-height:22px;margin:10px 0 0;font-size:15px;font-weight:600;color:#c62828}
+</style></head><body>
+<form id="f" autocomplete="off">
+<h1>casa POS 説明書</h1>
+<label for="p">パスワード</label>
+<input id="p" type="password" inputmode="numeric" autofocus>
+<button id="b" type="submit">開く</button>
+<p id="m" role="alert"></p>
+</form>
+<script>
+(function () {
+  var KEY = 'casaDemoGate', f = document.getElementById('f'), p = document.getElementById('p'), b = document.getElementById('b'), m = document.getElementById('m'), binP = null;
+  function load() { return binP || (binP = fetch('s.bin?v=378d6cdab1').then(function (r) { if (!r.ok) throw new Error('net'); return r.arrayBuffer(); })); }
+  async function open(pw) {
+    var buf = new Uint8Array(await load()), enc = new TextEncoder();
+    var k0 = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    var k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: buf.slice(0, 16), iterations: 600000, hash: 'SHA-256' }, k0, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(16, 28) }, k, buf.slice(28));
+    var o = JSON.parse(new TextDecoder().decode(pt));
+    try { localStorage.setItem(KEY, pw); } catch (e) {}
+    document.open(); document.write(o.html); document.close();
+  }
+  async function go(pw, quiet) {
+    b.disabled = true; m.textContent = '';
+    try { await open(pw); }
+    catch (e) {
+      b.disabled = false;
+      if (e && e.message === 'net') { binP = null; m.textContent = '読み込めませんでした。電波を確かめてください'; return; }
+      try { localStorage.removeItem(KEY); } catch (e2) {}
+      if (!quiet) { m.textContent = 'パスワードが違います'; p.value = ''; p.focus(); }
+    }
+  }
+  f.addEventListener('submit', function (e) { e.preventDefault(); if (p.value) go(p.value, false); });
+  var saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+  if (saved) go(saved, true);
+})();
+</script>
+</body></html>
